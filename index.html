@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>体温记录图表</title>
+    <!-- 引入外部库 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/i18next@23.11.5/dist/umd/i18next.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <!-- 引入本地文件 -->
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header class="header">
+        <h1 id="app-title">体温记录图表</h1>
+        <div class="header-actions">
+            <select id="language-select" class="btn btn-secondary">
+                <option value="zh">中文</option>
+                <option value="en">English</option>
+            </select>
+            <button id="theme-toggle" class="btn btn-secondary">
+                <span class="theme-icon">🌙</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 自定义删除确认模态窗 -->
+    <div id="delete-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="delete-modal-title">确认删除</h3>
+                <button id="delete-close-modal" class="btn btn-secondary btn-small">×</button>
+            </div>
+            <div class="modal-body">
+                <p id="delete-modal-message">确定要删除这条记录吗？</p>
+            </div>
+            <div class="modal-footer">
+                <button id="delete-cancel" class="btn btn-secondary">取消</button>
+                <button id="delete-confirm" class="btn btn-danger">删除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自定义日期时间选择模态窗 -->
+    <div id="datetime-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">选择日期时间</h3>
+                <button id="close-modal" class="btn btn-secondary btn-small">×</button>
+            </div>
+            <div class="modal-body">
+                <!-- 日历选择器 -->
+                <div class="calendar-container">
+                    <!-- 年月选择器 -->
+                    <div class="calendar-header">
+                        <button id="prev-month" class="btn btn-secondary btn-small">‹</button>
+                        <div class="current-month-year">
+                            <select id="year-select" class="form-input year-input"></select>
+                            <select id="month-select" class="form-input month-input"></select>
+                        </div>
+                        <button id="next-month" class="btn btn-secondary btn-small">›</button>
+                    </div>
+                    
+                    <!-- 日历表格 -->
+                    <div class="calendar-grid">
+                        <!-- 星期标题 -->
+                        <div class="calendar-weekdays">
+                            <div class="weekday">日</div>
+                            <div class="weekday">一</div>
+                            <div class="weekday">二</div>
+                            <div class="weekday">三</div>
+                            <div class="weekday">四</div>
+                            <div class="weekday">五</div>
+                            <div class="weekday">六</div>
+                        </div>
+                        <!-- 日历日期 -->
+                        <div id="calendar-days" class="calendar-days"></div>
+                    </div>
+                </div>
+                
+                <!-- 时间选择器 -->
+                <div class="time-selector-container">
+                    <h4>选择时间</h4>
+                    <div class="time-selector">
+                        <div class="time-row">
+                            <label>小时 (0-23)</label>
+                            <input type="number" id="hour-input" class="form-input time-input" min="0" max="23" step="1" placeholder="00">
+                            <span id="hour-error" class="error-message"></span>
+                        </div>
+                        <div class="time-row">
+                            <label>分钟 (0-59)</label>
+                            <input type="number" id="minute-input" class="form-input time-input" min="0" max="59" step="5" placeholder="00">
+                            <span id="minute-error" class="error-message"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="cancel-modal" class="btn btn-secondary">取消</button>
+                <button id="confirm-modal" class="btn btn-primary">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主内容区 -->
+    <main class="container">
+        <!-- 数据输入区域 -->
+        <section class="section" id="data-input-section">
+            <h2 id="data-input-title">数据输入</h2>
+            <div class="input-form">
+                <div class="form-group">
+                    <label for="date-input" id="date-label">日期时间</label>
+                    <input type="datetime-local" id="date-input" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="temperature-input" id="temperature-label">体温 (°C)</label>
+                    <input type="number" id="temperature-input" class="form-input" step="0.1" min="35" max="42">
+                </div>
+                <button id="add-data-btn" class="btn btn-primary">添加数据</button>
+            </div>
+
+            <!-- 数据列表 -->
+            <div class="data-list-container">
+                <h3 id="data-list-title">数据列表</h3>
+                <table id="data-table" class="data-table">
+                    <thead>
+                        <tr>
+                            <th id="table-date">日期</th>
+                            <th id="table-temperature">体温 (°C)</th>
+                            <th id="table-actions">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="data-table-body">
+                        <!-- 数据行将通过JavaScript动态生成 -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 图表配置与显示区域 -->
+        <section class="section" id="chart-section">
+            <div class="chart-header">
+                <h2 id="chart-title">体温图表</h2>
+                <div class="chart-actions">
+                    <div class="chart-type-selector">
+                        <button id="line-chart-btn" class="btn btn-secondary active">折线图</button>
+                        <button id="curve-chart-btn" class="btn btn-secondary">曲线图</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 图表配置选项 -->
+            <div class="chart-config">
+                <h3 id="chart-config-title">图表配置</h3>
+                <div class="config-options">
+                    <label class="config-option">
+                        <input type="checkbox" id="show-dates" checked>
+                        <span id="show-dates-label">显示日期</span>
+                    </label>
+                    <label class="config-option">
+                        <input type="checkbox" id="show-temperatures" checked>
+                        <span id="show-temperatures-label">显示温度值</span>
+                    </label>
+                    <label class="config-option">
+                        <input type="checkbox" id="show-grid" checked>
+                        <span id="show-grid-label">显示网格线</span>
+                    </label>
+                    <label class="config-option">
+                        <input type="checkbox" id="show-legend" checked>
+                        <span id="show-legend-label">显示图例</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- 图表显示区域 -->
+            <div class="chart-container">
+                <canvas id="temperature-chart"></canvas>
+            </div>
+
+            <!-- 下载按钮 -->
+            <div class="download-section">
+                <h3 id="download-title">下载图表</h3>
+                <div class="download-buttons">
+                    <button id="download-image-btn" class="btn btn-primary">下载为图片</button>
+                    <button id="download-pdf-btn" class="btn btn-primary">下载为PDF</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 引入JavaScript文件 -->
+    <script src="js/i18n.js"></script>
+    <script src="js/theme.js"></script>
+    <script src="js/chart.js"></script>
+    <script src="js/datetime-picker.js"></script>
+    <script src="js/app.js"></script>
+    <!-- 初始化应用，确保所有脚本加载完成 -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // 初始化主题
+            themeManager.init();
+            // 初始化多语言支持
+            i18n.init().then(() => {
+                // 初始化日期时间选择器
+                datetimePicker.init();
+                // 初始化应用
+                appManager.init();
+            });
+        });
+    </script>
+    
+
+</body>
+</html>
